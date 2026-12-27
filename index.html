@@ -1,0 +1,476 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f4ff">
+  <title>Chore Tracker</title>
+  <style>
+    :root {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: #25243a;
+      background: #f5f4ff;
+      font-synthesis: none;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      max-width: 760px;
+      margin: 0 auto;
+      padding: 20px 16px 40px;
+    }
+
+    h1, h2, p { margin-top: 0; }
+    h1 { margin-bottom: 6px; }
+    .subtle { color: #6d6b80; }
+
+    .card {
+      background: white;
+      border: 1px solid #e8e6f2;
+      border-radius: 16px;
+      padding: 18px;
+      margin: 16px 0;
+      box-shadow: 0 3px 12px #29204a0a;
+    }
+
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .calendar-heading { margin-bottom: 14px; }
+    .calendar-heading h2 { margin: 0; }
+
+    button, input, select { font: inherit; }
+    button {
+      border: 0;
+      border-radius: 10px;
+      background: #6654cf;
+      color: white;
+      padding: 10px 14px;
+      cursor: pointer;
+    }
+
+    button.secondary {
+      color: #403b66;
+      background: #eeecfa;
+    }
+
+    button.small {
+      padding: 7px 10px;
+      font-size: 0.9rem;
+    }
+
+    .weekdays, .calendar {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 5px;
+      text-align: center;
+    }
+
+    .weekday {
+      padding: 5px 0;
+      color: #77748a;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+
+    .day {
+      position: relative;
+      min-height: 44px;
+      padding: 9px 2px;
+      border-radius: 10px;
+      color: #333148;
+      background: #f7f6fb;
+      cursor: pointer;
+    }
+
+    .day.empty { background: transparent; cursor: default; }
+    .day.selected { outline: 2px solid #6654cf; }
+    .day.today { font-weight: 800; }
+    .day.has-tasks::after {
+      content: "";
+      position: absolute;
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: #6654cf;
+      bottom: 4px;
+      left: calc(50% - 2px);
+    }
+
+    .task {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 0;
+      border-top: 1px solid #efedf5;
+    }
+
+    .task:first-of-type { border-top: 0; }
+    .task input { width: 20px; height: 20px; accent-color: #6654cf; }
+    .task-name { flex: 1; }
+    .done .task-name { color: #858295; text-decoration: line-through; }
+    .empty-message { color: #77748a; padding: 8px 0; }
+
+    form { display: grid; gap: 10px; }
+    label { font-size: 0.9rem; font-weight: 600; }
+    input[type="text"], input[type="date"], select {
+      width: 100%;
+      border: 1px solid #dedbea;
+      border-radius: 9px;
+      padding: 10px;
+      background: white;
+    }
+
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .reward-line { margin: 12px 0 6px; }
+    progress { width: 100%; height: 18px; accent-color: #6654cf; }
+    .reward-input { max-width: 180px; }
+    .note { font-size: 0.88rem; color: #77748a; }
+  </style>
+</head>
+<body>
+  <header>
+  <h1>My Chore Tracker 🧹</h1>
+  <p class="subtle">Your chores, all in one place.</p>
+  <button id="enableNotifications" type="button">
+    Enable reminders
+  </button>
+</header>
+
+  <section class="card">
+    <div class="row calendar-heading">
+      <button class="secondary small" id="previousMonth" aria-label="Previous month">←</button>
+      <h2 id="monthTitle"></h2>
+      <button class="secondary small" id="nextMonth" aria-label="Next month">→</button>
+    </div>
+    <div class="weekdays">
+      <div class="weekday">Mon</div><div class="weekday">Tue</div>
+      <div class="weekday">Wed</div><div class="weekday">Thu</div>
+      <div class="weekday">Fri</div><div class="weekday">Sat</div>
+      <div class="weekday">Sun</div>
+    </div>
+    <div class="calendar" id="calendar"></div>
+  </section>
+
+  <section class="card">
+    <h2 id="selectedTitle"></h2>
+    <div id="dayTasks"></div>
+  </section>
+
+  <section class="card">
+    <h2>Monthly reward</h2>
+    <label for="monthlyReward">Reward for completing all chores this month</label>
+    <input class="reward-input" id="monthlyReward" type="text" placeholder="e.g. Movie night">
+    <div class="reward-line" id="monthlyProgressText"></div>
+    <progress id="monthlyProgress" value="0" max="1"></progress>
+  </section>
+
+  <section class="card">
+    <h2>Weekly reward</h2>
+    <label for="weeklyReward">Reward for completing all chores this week</label>
+    <input class="reward-input" id="weeklyReward" type="text" placeholder="e.g. Choose dessert">
+    <div class="reward-line" id="weeklyProgressText"></div>
+    <progress id="weeklyProgress" value="0" max="1"></progress>
+  </section>
+
+  <section class="card">
+    <h2>Add a chore</h2>
+    <form id="taskForm">
+      <label>
+        Chore name
+        <input id="taskName" type="text" placeholder="e.g. Take out the rubbish" required>
+      </label>
+      <div class="form-row">
+        <label>
+          Frequency
+          <select id="taskFrequency">
+            <option value="daily">Daily</option>
+            <option value="weekly">Weekly</option>
+            <option value="monthly">Monthly</option>
+          </select>
+        </label>
+        <label>
+          First due date
+          <input id="taskStart" type="date" required>
+        </label>
+      </div>
+      <button type="submit">Add chore</button>
+    </form>
+    <p class="note" style="margin:12px 0 0">
+      Weekly chores repeat every 7 days from their first due date.
+      Monthly chores repeat on the same day of each month.
+    </p>
+  </section>
+
+  <script>
+    const STORAGE_KEY = "simple-chore-tracker-v1";
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    let data = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+    data.tasks ||= [];
+    data.completed ||= {};
+    data.rewards ||= {};
+
+    let selectedDate = new Date(today);
+    let displayedMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+
+    const dateKey = date =>
+      `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+
+    function fromKey(key) {
+      const [year, month, day] = key.split("-").map(Number);
+      return new Date(year, month - 1, day);
+    }
+
+    function save() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    }
+
+    function isDue(task, date) {
+      const start = fromKey(task.start);
+      if (date < start) return false;
+
+      if (task.frequency === "daily") return true;
+
+      if (task.frequency === "weekly") {
+        const days = Math.round((date - start) / 86400000);
+        return days % 7 === 0;
+      }
+
+      // Monthly: use the last day of a month if the chosen start day
+      // does not exist in that month (for example, the 31st).
+      const dayToUse = Math.min(
+        start.getDate(),
+        new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate()
+      );
+      return date.getDate() === dayToUse;
+    }
+
+    function dueTasks(date) {
+      return data.tasks.filter(task => isDue(task, date));
+    }
+
+    function isComplete(task, date) {
+      return !!data.completed[`${task.id}_${dateKey(date)}`];
+    }
+
+    function displayDate(date) {
+      return date.toLocaleDateString(undefined, {
+        weekday: "long", month: "long", day: "numeric", year: "numeric"
+      });
+    }
+
+    function renderCalendar() {
+      const year = displayedMonth.getFullYear();
+      const month = displayedMonth.getMonth();
+      document.getElementById("monthTitle").textContent =
+        displayedMonth.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+
+      const calendar = document.getElementById("calendar");
+      calendar.innerHTML = "";
+
+      const firstDay = new Date(year, month, 1);
+      const offset = (firstDay.getDay() + 6) % 7; // Monday first
+      const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+      for (let i = 0; i < offset; i++) {
+        const blank = document.createElement("div");
+        blank.className = "day empty";
+        calendar.appendChild(blank);
+      }
+
+      for (let day = 1; day <= daysInMonth; day++) {
+        const date = new Date(year, month, day);
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "day";
+        button.textContent = day;
+
+        if (dateKey(date) === dateKey(today)) button.classList.add("today");
+        if (dateKey(date) === dateKey(selectedDate)) button.classList.add("selected");
+        if (dueTasks(date).length) button.classList.add("has-tasks");
+
+        button.addEventListener("click", () => {
+          selectedDate = date;
+          render();
+        });
+        calendar.appendChild(button);
+      }
+    }
+
+    function renderTasks() {
+      const container = document.getElementById("dayTasks");
+      document.getElementById("selectedTitle").textContent = displayDate(selectedDate);
+      container.innerHTML = "";
+
+      const tasks = dueTasks(selectedDate);
+      if (!tasks.length) {
+        container.innerHTML = '<p class="empty-message">No chores due this day 🎉</p>';
+        return;
+      }
+
+      for (const task of tasks) {
+        const row = document.createElement("div");
+        row.className = "task" + (isComplete(task, selectedDate) ? " done" : "");
+
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.checked = isComplete(task, selectedDate);
+        checkbox.setAttribute("aria-label", `Mark ${task.name} complete`);
+
+        checkbox.addEventListener("change", () => {
+          const key = `${task.id}_${dateKey(selectedDate)}`;
+          if (checkbox.checked) data.completed[key] = true;
+          else delete data.completed[key];
+          save();
+          render();
+        });
+
+        const name = document.createElement("span");
+        name.className = "task-name";
+        name.textContent = task.name;
+
+        const frequency = document.createElement("span");
+        frequency.className = "note";
+        frequency.textContent = task.frequency;
+
+        row.append(checkbox, name, frequency);
+        container.appendChild(row);
+      }
+    }
+
+    function startOfWeek(date) {
+      const result = new Date(date);
+      const daysFromMonday = (result.getDay() + 6) % 7;
+      result.setDate(result.getDate() - daysFromMonday);
+      return result;
+    }
+
+    function progressFor(start, end) {
+      const occurrences = [];
+      for (const task of data.tasks) {
+        for (let date = new Date(start); date <= end; date.setDate(date.getDate() + 1)) {
+          if (isDue(task, date)) occurrences.push({ task, date: new Date(date) });
+        }
+      }
+
+      const completed = occurrences.filter(({ task, date }) => isComplete(task, date)).length;
+      return { total: occurrences.length, completed };
+    }
+
+    function updateProgress() {
+      const monthStart = new Date(today.getFullYear(), today.getMonth(), 1);
+      const monthEnd = new Date(today.getFullYear(), today.getMonth() + 1, 0);
+      const month = progressFor(monthStart, monthEnd);
+
+      const weekStart = startOfWeek(today);
+      const weekEnd = new Date(weekStart);
+      weekEnd.setDate(weekEnd.getDate() + 6);
+      const week = progressFor(weekStart, weekEnd);
+
+      document.getElementById("monthlyProgress").max = Math.max(month.total, 1);
+      document.getElementById("monthlyProgress").value = month.completed;
+      document.getElementById("monthlyProgressText").textContent =
+        `${month.completed} of ${month.total} chores completed` +
+        (month.total > 0 && month.completed === month.total
+          ? " — reward earned! 🎉" : "");
+
+      document.getElementById("weeklyProgress").max = Math.max(week.total, 1);
+      document.getElementById("weeklyProgress").value = week.completed;
+      document.getElementById("weeklyProgressText").textContent =
+        `${week.completed} of ${week.total} chores completed` +
+        (week.total > 0 && week.completed === week.total
+          ? " — reward earned! 🎉" : "");
+    }
+
+    function render() {
+      renderCalendar();
+      renderTasks();
+      updateProgress();
+      document.getElementById("monthlyReward").value = data.rewards.monthly || "";
+      document.getElementById("weeklyReward").value = data.rewards.weekly || "";
+    }
+
+    async function registerServiceWorker() {
+      if ("serviceWorker" in navigator) {
+        try {
+          await navigator.serviceWorker.register("./sw.js");
+          console.log("Service worker registered");
+        } catch (error) {
+          console.error("Service worker registration failed:", error);
+        }
+      }
+    }
+
+    registerServiceWorker();
+    render();
+
+    document.getElementById("previousMonth").addEventListener("click", () => {
+      displayedMonth.setMonth(displayedMonth.getMonth() - 1);
+      render();
+    });
+
+    document.getElementById("nextMonth").addEventListener("click", () => {
+      displayedMonth.setMonth(displayedMonth.getMonth() + 1);
+      render();
+    });
+
+    document.getElementById("taskForm").addEventListener("submit", event => {
+      event.preventDefault();
+      const name = document.getElementById("taskName").value.trim();
+      const start = document.getElementById("taskStart").value;
+      if (!name || !start) return;
+
+      data.tasks.push({
+        id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
+        name,
+        frequency: document.getElementById("taskFrequency").value,
+        start
+      });
+
+      save();
+      event.target.reset();
+      document.getElementById("taskStart").value = dateKey(today);
+      render();
+    });
+
+    document.getElementById("monthlyReward").addEventListener("input", event => {
+      data.rewards.monthly = event.target.value;
+      save();
+    });
+
+    document.getElementById("weeklyReward").addEventListener("input", event => {
+      data.rewards.weekly = event.target.value;
+      save();
+    });
+
+    document.getElementById("taskStart").value = dateKey(today);
+    render();
+    
+    document.getElementById("enableNotifications").addEventListener("click", async () => {
+      if ("Notification" in window) {
+        const permission = await Notification.requestPermission();
+        if (permission === "granted") {
+          const registration = await navigator.serviceWorker.ready;
+          await registration.pushManager.subscribe({
+            userVisibleOnly: true
+          });
+          console.log("Notifications enabled");
+        }
+      }
+    });
+    
+  </script>
+</body>
+</html>
